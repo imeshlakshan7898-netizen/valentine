@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Valentine</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+body{
+  margin:0;
+  height:100vh;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  background:#ffd6e8;
+  font-family: system-ui, Arial;
+  overflow:hidden;
+}
+.card{
+  text-align:center;
+  z-index:2;
+  opacity:0;
+  transform:scale(0.9);
+  transition:0.8s ease;
+}
+.card.show{
+  opacity:1;
+  transform:scale(1);
+}
+h2{
+  color:#ff4d88;
+  margin:12px 0 18px;
+  min-height:42px;
+  white-space: normal;
+}
+.buttons{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:6px;
+  opacity:0;
+  transform:translateY(20px);
+  transition:0.6s ease;
+}
+.buttons.show{
+  opacity:1;
+  transform:translateY(0);
+}
+button{
+  border:none;
+  border-radius:30px;
+  padding:12px 26px;
+  font-size:16px;
+  cursor:pointer;
+}
+#yes{
+  background:#28a745;
+  color:#fff;
+  transition:transform .3s;
+}
+#no{
+  background:#b00020;
+  color:#fff;
+}
+
+/* -------- YES REACTION TEXT -------- */
+#yesReaction{
+  font-size:14px;
+  color:#ff4d88;
+  opacity:0;
+  transform:translateY(-6px);
+  transition:0.25s ease;
+  animation:bounce 1s infinite;
+  pointer-events:none;
+}
+#yesReaction.show{
+  opacity:1;
+  transform:translateY(0);
+}
+@keyframes bounce{
+  0%,100%{transform:translateY(0);}
+  50%{transform:translateY(-6px);}
+}
+
+canvas{
+  position:fixed;
+  inset:0;
+  z-index:1;
+}
+</style>
+</head>
+
+<body>
+<canvas id="fx"></canvas>
+
+<div class="card" id="ui">
+  <h2 id="text"></h2>
+  <div class="buttons" id="btns">
+    <button id="yes" onclick="yes()">Yes</button>
+    <div id="yesReaction">please please 🥺💗</div>
+    <button id="no" onclick="no()">No</button>
+  </div>
+</div>
+
+<script>
+/* ---------------- CANVAS SETUP ---------------- */
+const canvas = document.getElementById("fx");
+const ctx = canvas.getContext("2d");
+canvas.width = innerWidth;
+canvas.height = innerHeight;
+
+let t = 0;
+let stage = "intro";
+let waterLevel = canvas.height;
+let heartProgress = 0;
+
+/* ---------------- FLOATING HEARTS (INTRO) ---------------- */
+let introHearts = Array.from({length:12},()=>({
+  x:Math.random()*canvas.width,
+  y:canvas.height+Math.random()*200,
+  s:Math.random()*0.6+0.4
+}));
+
+function drawIntro(){
+  ctx.fillStyle="#ff6fae";
+  ctx.font="20px serif";
+  introHearts.forEach(h=>{
+    ctx.fillText("❤",h.x,h.y);
+    h.y -= 0.4*h.s;
+    if(h.y < -20){
+      h.y = canvas.height + 20;
+      h.x = Math.random()*canvas.width;
+    }
+  });
+}
+
+/* ---------------- TYPING TEXT ---------------- */
+function typeText(msg, cb){
+  const el = document.getElementById("text");
+  el.innerHTML = "";
+  let i = 0;
+  const iv = setInterval(()=>{
+    el.innerHTML += msg[i] === " " ? "&nbsp;" : msg[i];
+    i++;
+    if(i >= msg.length){
+      clearInterval(iv);
+      cb && cb();
+    }
+  },45);
+}
+
+/* ---------------- INTRO SEQUENCE ---------------- */
+setTimeout(()=>{
+  ui.classList.add("show");
+  typeText("Hey… I have something to ask you 💗",()=>{
+    setTimeout(()=>{
+      typeText("Please answer honestly…",()=>{
+        setTimeout(()=>{
+          typeText("Will you be my Valentine?",()=>{
+            btns.classList.add("show");
+            stage = "ask";
+          });
+        },700);
+      });
+    },900);
+  });
+},600);
+
+/* -------- YES HOVER / TOUCH REACTION -------- */
+const yesBtn = document.getElementById("yes");
+const yesReaction = document.getElementById("yesReaction");
+
+yesBtn.addEventListener("mouseenter",()=>yesReaction.classList.add("show"));
+yesBtn.addEventListener("mouseleave",()=>yesReaction.classList.remove("show"));
+yesBtn.addEventListener("touchstart",()=>yesReaction.classList.add("show"));
+yesBtn.addEventListener("touchend",()=>yesReaction.classList.remove("show"));
+
+/* ---------------- NO / YES LOGIC ---------------- */
+let scale = 1;
+let step = 0;
+const noTexts = [
+  "No",
+  "Are you sure? 🥺",
+  "You're breaking my heart 💔",
+  "Please… 😭"
+];
+
+function no(){
+  if(step < noTexts.length - 1){
+    step++;
+    document.getElementById("no").innerText = noTexts[step];
+    scale += 0.3;
+    document.getElementById("yes").style.transform = `scale(${scale})`;
+  }else{
+    document.getElementById("no").style.display = "none";
+  }
+}
+
+function yes(){
+  document.getElementById("ui").style.display = "none";
+  stage = "water";
+}
+
+/* ---------------- HEART SHAPE ---------------- */
+function heart(x,y,s){
+  ctx.beginPath();
+  for(let i=0;i<Math.PI*2;i+=0.01){
+    let hx = 16*Math.pow(Math.sin(i),3);
+    let hy = -(13*Math.cos(i)-5*Math.cos(2*i)-2*Math.cos(3*i)-Math.cos(4*i));
+    ctx.lineTo(x + hx*s, y + hy*s);
+  }
+  ctx.closePath();
+}
+
+/* ---------------- ANIMATION LOOP ---------------- */
+function animate(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+
+  if(stage === "intro" || stage === "ask"){
+    drawIntro();
+  }
+
+  if(stage === "water"){
+    waterLevel -= 2;
+    if(waterLevel < canvas.height * 0.45){
+      stage = "heart";
+    }
+    ctx.fillStyle = "#ff9ecf";
+    ctx.beginPath();
+    ctx.moveTo(0, waterLevel);
+    for(let x=0; x<=canvas.width; x+=20){
+      ctx.lineTo(x, waterLevel + Math.sin((x+t)*0.02)*12);
+    }
+    ctx.lineTo(canvas.width, canvas.height);
+    ctx.lineTo(0, canvas.height);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  if(stage === "heart"){
+    heartProgress += 0.015;
+    ctx.fillStyle = "#ff2f92";
+    heart(canvas.width/2, canvas.height/2, 12 * heartProgress);
+    ctx.fill();
+
+    ctx.font = "42px system-ui";
+    ctx.fillStyle = "#fff";
+    ctx.textAlign = "center";
+    ctx.fillText("I LOVE YOU ❤️", canvas.width/2, canvas.height/2 + 120);
+  }
+
+  t++;
+  requestAnimationFrame(animate);
+}
+animate();
+</script>
+</body>
+</html>
